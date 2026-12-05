@@ -397,7 +397,7 @@ function bulbIcon(on){
     <rect x="8.6" y="18.6" width="6.8" height="2.6" rx="1.2" fill="${on?'#b9a27a':'#cfc6b8'}"/>`;
 }
 function starsFor(moves,hints,n){ const sc=moves+hints*3; return sc<=n+2?3:sc<=n*2?2:1; }
-function hintsLeft(){ return Math.max(0, 3 + Math.floor(cleared/5) - hintsUsed); }
+function hintsLeft(){ return Math.max(0, Math.floor(cleared/5) - hintsUsed); }
 
 /* ---------- 動物頭（中心 0,0，半徑約 26） ---------- */
 const INK='#4b4566';
@@ -628,7 +628,7 @@ function afterMove(){
 function clearHint(){ clearTimeout(hintTimer); }
 function hint(){
   if(solved) return;
-  if(hintsLeft()<=0){ setTip('提示用完了，每過 5 關會再得到 1 次','bad'); return; }
+  if(hintsLeft()<=0){ setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); return; }
   const t=L.cardOrder.find(x=>pos[x]!==L.sol[x]&&!locked[x]) ?? L.cardOrder.find(x=>!locked[x]);
   if(t==null) return;
   hintsUsed++; lvHints++; lsSet(KEY_HINT,hintsUsed);
@@ -642,14 +642,16 @@ function hint(){
 function win(){
   solved=true;
   setTip('大家都住得好開心！','good');
-  if(cur===cleared&&cleared<TOTAL){ cleared++; lsSet(KEY_CLEAR,cleared); }
+  const progressed=cur===cleared&&cleared<TOTAL;
+  if(progressed){ cleared++; lsSet(KEY_CLEAR,cleared); }
+  const gotHint=progressed&&cleared%5===0;
   const s=starsFor(moves,lvHints,L.n);
   if((starsRec[cur]|0)<s){ starsRec[cur]=s; lsSet(KEY_STARS,starsRec); }
   setTimeout(()=>{
     const last=cur===TOTAL-1;
     const st=$('winStars'); st.innerHTML='';
     for(let k=0;k<3;k++){ st.insertAdjacentHTML('beforeend',starSVG(k<s)); const sv=st.lastElementChild; if(k<s){ sv.classList.add('pop'); sv.style.animationDelay=(k*.18)+'s'; } }
-    $('winText').innerHTML=`移動 ${moves} 次`+(lvHints?`，用了 ${lvHints} 次提示`:'')+(s===3?'，完美分房！':'')+(last?'<br>全部關卡都完成了！':'');
+    $('winText').innerHTML=`移動 ${moves} 次`+(lvHints?`，用了 ${lvHints} 次提示`:'')+(s===3?'，完美分房！':'')+(last?'<br>全部關卡都完成了！':gotHint?`<br>得到 1 個提示！現在有 ${hintsLeft()} 個提示`:progressed?`<br>再過 ${5-cleared%5} 關可以得到 1 個提示`:'');
     $('winNext').style.display=last?'none':'';
     $('winCert').style.display=cleared>=TOTAL&&last?'':'none';
     $('winArt').innerHTML=winArt();
