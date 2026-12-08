@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>玫瑰金公寓分房</title>
+<title>玫瑰金公寓</title>
 <style>
   :root{
     --bg:#fdf3e7; --dot:#f1dcc6; --ink:#6b4a3a; --sub:#a08572;
@@ -174,7 +174,14 @@
   .certtools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
   .btn.gold{background:#e9a23b;box-shadow:0 5px 0 #b97a1c}
   .btn.gold:active{box-shadow:0 2px 0 #b97a1c}
-  .demotag{position:fixed;left:10px;top:calc(var(--safe-t) + 10px);z-index:90;background:#6b4a3a;color:#fff;font-size:12px;font-weight:bold;letter-spacing:2px;padding:3px 10px;border-radius:999px;pointer-events:none;opacity:.8}
+  .demotag{position:fixed;left:10px;bottom:calc(var(--safe-b) + 10px);z-index:90;background:#6b4a3a;color:#fff;font-size:12px;font-weight:bold;letter-spacing:2px;padding:3px 10px;border-radius:999px;pointer-events:none;opacity:.8}
+  .sndwrap{position:absolute;display:flex;gap:8px;z-index:20}
+  #sTitle .sndwrap{top:calc(var(--safe-t) + 12px);right:12px}
+  #sMap .sndwrap{top:calc(var(--safe-t) + 14px);left:10px}
+  .sndbtn{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:#fff;box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+  .sndbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+  .sndbtn svg{width:22px;height:22px;display:block}
+  .ver{position:absolute;left:0;right:0;bottom:calc(var(--safe-b) + 8px);text-align:center;font-size:11px;color:#c4ad9c;letter-spacing:1px;pointer-events:none}
   .modal{position:fixed;inset:0;background:rgba(107,74,58,.35);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
   .modal.on{display:flex}
   .panel{
@@ -193,8 +200,10 @@
 
 <!-- 首頁 -->
 <section class="screen on" id="sTitle">
+  <div class="sndwrap"></div>
+  <div class="ver">v2026.12.08 23:21</div>
   <svg class="hero" id="heroArt" viewBox="0 0 260 275"></svg>
-  <h1>玫瑰金公寓分房</h1>
+  <h1>玫瑰金公寓</h1>
   <p class="sub" style="margin-bottom:26px">新房客要搬進來了，幫大家分配房間！</p>
   <div class="row" style="display:flex;gap:10px"><button class="btn" id="goMap">開始</button><button class="btn gold" id="titleCert" style="display:none">證書</button></div>
 </section>
@@ -202,6 +211,7 @@
 <!-- 地圖 -->
 <section class="screen" id="sMap">
   <div class="mapwrap">
+    <div class="sndwrap"></div>
     <div class="mapscroll" id="mapScroll"><div class="mapinner" id="mapInner"><svg id="mapSvg"></svg></div></div>
     <div class="mapfade-t"></div><div class="mapfade-b"></div>
     <div class="maphead"><div class="t1">玫瑰金社區</div><div class="t2" id="mapProg"></div></div>
@@ -495,6 +505,107 @@ function diffBadge(t){
   return `<span class="dname" style="color:${T.color}">${T.name}</span><span class="ddots">${[0,1,2,3,4].map(n=>`<i style="${n<=t?'background:'+T.color:''}"></i>`).join('')}</span>`;
 }
 
+/* ---------- 聲音：背景音樂與音效 ---------- */
+let audioPref=lsGet('apartment-audio',{music:true,sound:true}); if(!audioPref||typeof audioPref!=='object') audioPref={music:true,sound:true};
+let AC=null, MG=null, SG=null;
+function audioInit(){
+  try{
+    if(!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      const master=AC.createGain(); master.gain.value=.9; master.connect(AC.destination);
+      MG=AC.createGain(); MG.gain.value=0; MG.connect(master);
+      SG=AC.createGain(); SG.connect(master);
+      setInterval(bgmTick,90);
+    }
+    if(AC.state==='suspended'&&!document.hidden) AC.resume();
+    applyVolumes();
+  }catch(e){}
+}
+function applyVolumes(){
+  if(!AC) return;
+  const t=AC.currentTime;
+  MG.gain.cancelScheduledValues(t); MG.gain.setTargetAtTime(audioPref.music?.13:0,t,.2);
+  SG.gain.value=audioPref.sound?1:0;
+}
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function note(bus,t,m,d,type,vol){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.value=mtof(m);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+.012); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t+d+.05);
+}
+/* 背景音樂：輕快溫馨的小曲，16 小節一輪 */
+const SONG={bpm:118,
+  mel:[72,0,72,76,79,0,76,0, 77,0,77,81,79,0,77,0, 76,0,76,79,84,0,83,81, 79,0,0,0,74,76,77,79,
+       72,0,72,76,79,0,76,0, 77,0,77,81,84,0,81,0, 79,0,77,76,74,0,76,77, 76,0,72,0,72,0,0,0,
+       81,0,81,0,79,77,76,77, 79,0,76,0,72,0,74,76, 77,0,77,0,76,74,72,74, 76,0,74,0,71,0,0,0,
+       81,0,81,0,79,77,76,77, 79,0,84,0,79,0,76,0, 77,76,74,0,79,0,71,74, 72,0,76,79,84,0,0,0],
+  bass:[48,53,45,43,48,53,43,48,53,48,50,43,53,52,43,48],
+  chord:[[64,67,72],[65,69,72],[64,69,72],[62,67,71],[64,67,72],[65,69,72],[62,67,71],[64,67,72],
+         [65,69,72],[64,67,72],[62,65,69],[62,67,71],[65,69,72],[64,67,72],[62,67,71],[64,67,72]]};
+let bgmStep=0, bgmNext=0, NOISE=null;
+function tick(t,vol){
+  if(!NOISE){ NOISE=AC.createBuffer(1,AC.sampleRate*.1,AC.sampleRate); const d=NOISE.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+  s.buffer=NOISE; f.type='highpass'; f.frequency.value=7000;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+.04);
+  s.connect(f); f.connect(g); g.connect(MG); s.start(t); s.stop(t+.06);
+}
+function bgmTick(){
+  if(!AC||AC.state!=='running') return;
+  const st=60/SONG.bpm/2;
+  if(bgmNext<AC.currentTime) bgmNext=AC.currentTime+.06;
+  while(bgmNext<AC.currentTime+.35){
+    const i=bgmStep%128, bar=Math.floor(i/8), k=i%8, tt=bgmNext, m=SONG.mel[i];
+    // 旋律：短短跳跳的三角波，加一點鐵琴
+    if(m){ note(MG,tt,m,st*.95,'triangle',.42); note(MG,tt,m+12,st*.6,'sine',.09); }
+    // 低音：碰－恰 的節奏
+    if(k===0) note(MG,tt,SONG.bass[bar],st*1.4,'sine',.6);
+    if(k===4) note(MG,tt,SONG.bass[bar]+7,st*1.2,'sine',.45);
+    if(k===3&&bar%2===1) note(MG,tt,SONG.bass[bar]+12,st*.7,'sine',.3);
+    // 和弦：反拍輕輕刷
+    if(k===2||k===6) SONG.chord[bar].forEach((c,j)=>note(MG,tt+j*.01,c,st*.55,'triangle',.07));
+    // 沙鈴
+    tick(tt,k%2?.05:.09);
+    bgmNext+=st; bgmStep++;
+  }
+}
+function sfx(seq){ // seq: [[延遲秒, midi, 長度, 波形, 音量], ...]
+  if(!AC||!audioPref.sound) return;
+  try{ const t0=AC.currentTime+.01; seq.forEach(([d,m,len,type,vol])=>note(SG,t0+d,m,len,type||'sine',vol||.18)); }catch(e){}
+}
+const SFX={
+  tap:()=>sfx([[0,84,.06,'triangle',.12]]),
+  pick:()=>sfx([[0,79,.07,'sine',.16],[.05,86,.09,'sine',.14]]),
+  place:()=>sfx([[0,67,.08,'triangle',.22],[.06,74,.08,'triangle',.18],[.12,79,.16,'sine',.16]]),
+  out:()=>sfx([[0,76,.08,'triangle',.16],[.07,69,.14,'triangle',.14]]),
+  oops:()=>sfx([[0,58,.14,'triangle',.2],[.1,55,.22,'triangle',.18]]),
+  no:()=>sfx([[0,52,.09,'square',.06],[.09,52,.09,'square',.06]]),
+  hint:()=>sfx([[0,84,.12,'sine',.14],[.07,88,.12,'sine',.14],[.14,91,.12,'sine',.14],[.21,96,.3,'sine',.12]]),
+  win:()=>sfx([[0,72,.14,'triangle',.2],[.1,76,.14,'triangle',.2],[.2,79,.14,'triangle',.2],[.3,84,.5,'triangle',.2],[.3,76,.5,'sine',.1],[.3,79,.5,'sine',.1]]),
+  star:k=>sfx([[0,88+k*3,.18,'sine',.14],[.04,100+k*3,.22,'sine',.06]]),
+  cert:()=>sfx([[0,67,.18,'triangle',.18],[.16,72,.18,'triangle',.18],[.32,76,.18,'triangle',.18],[.48,79,.3,'triangle',.18],[.72,84,.8,'triangle',.2],[.72,76,.8,'sine',.1],[.72,79,.8,'sine',.1]])
+};
+const ICO_MUSIC=on=>`<svg viewBox="0 0 24 24"><path d="M9 17 V5 L19 3 V15" fill="none" stroke="#c9786a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.5" cy="17.5" rx="3.2" ry="2.6" fill="#c9786a"/><ellipse cx="16.5" cy="15.5" rx="3.2" ry="2.6" fill="#c9786a"/>${on?'':'<path d="M3 3 L21 21" stroke="#8f857a" stroke-width="2.6" stroke-linecap="round"/>'}</svg>`;
+const ICO_SOUND=on=>`<svg viewBox="0 0 24 24"><path d="M3 9 H7 L12 4.5 V19.5 L7 15 H3Z" fill="#c9786a"/>${on?'<path d="M15.5 8.5 Q18 12 15.5 15.5 M18 6 Q22.5 12 18 18" fill="none" stroke="#c9786a" stroke-width="2.2" stroke-linecap="round"/>':'<path d="M15.5 9 L21 15 M21 9 L15.5 15" stroke="#8f857a" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
+function refreshSndBtns(){
+  document.querySelectorAll('.sndwrap').forEach(w=>w.innerHTML=
+    `<button class="sndbtn" data-snd="music" aria-label="背景音樂">${ICO_MUSIC(audioPref.music)}</button><button class="sndbtn" data-snd="sound" aria-label="音效">${ICO_SOUND(audioPref.sound)}</button>`);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('.sndbtn'); if(!b) return;
+  e.stopPropagation();
+  audioInit();
+  audioPref[b.dataset.snd]=!audioPref[b.dataset.snd];
+  lsSet('apartment-audio',audioPref); applyVolumes(); refreshSndBtns();
+  if(b.dataset.snd==='sound') SFX.tap();
+},true);
+/* 第一次碰螢幕才能開聲音（瀏覽器規定） */
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,audioInit,{passive:true}));
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume(); });
+/* 一般按鈕的點擊聲 */
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.btn'); if(b&&b.id!=='hintBtn'&&b.id!=='winCert'&&b.id!=='mapCert'&&b.id!=='titleCert') SFX.tap(); });
+
 /* ---------- 遊戲狀態 ---------- */
 let cur=0, L=null, pos=[], occ=[], locked=[], sel=null, solved=false, lastPlaced=-1, hintTimer=null, moves=0, lvHints=0;
 const FLOOR_WALL=['#fff4ec','#fdeee6','#fbe9e2','#f9e4de'];
@@ -516,7 +627,7 @@ function moodOf(t){
 function startLevel(i){
   cur=i; L=genLevel(i);
   pos=new Array(L.n).fill(-1); occ=new Array(L.n).fill(-1); locked=new Array(L.n).fill(false);
-  sel=null; solved=false; lastPlaced=-1; moves=0; lvHints=0;
+  sel=null; solved=false; lastPlaced=-1; moves=0; lvHints=0; badBefore=0;
   $('lvName').textContent=`第 ${i+1} 關`;
   $('diff').innerHTML=diffBadge(L.tier);
   setTip(i===0?'點房客卡片，再點空房間讓他入住':'看看每位房客的要求，幫大家分好房間');
@@ -588,9 +699,9 @@ function render(){
 function tapCard(t){
   if(solved) return;
   clearHint();
-  if(locked[t]){ setTip(`${NAME(L.animals[t])}已經確定住這間了`); return; }
-  if(sel===t){ sel=null; setTip('看看每位房客的要求，幫大家分好房間'); }
-  else{ sel=t; setTip(pos[t]>=0?`要幫${NAME(L.animals[t])}換到哪一間？`:`${NAME(L.animals[t])}要住哪一間？點空房間`); }
+  if(locked[t]){ SFX.no(); setTip(`${NAME(L.animals[t])}已經確定住這間了`); return; }
+  if(sel===t){ SFX.tap(); sel=null; setTip('看看每位房客的要求，幫大家分好房間'); }
+  else{ SFX.pick(); sel=t; setTip(pos[t]>=0?`要幫${NAME(L.animals[t])}換到哪一間？`:`${NAME(L.animals[t])}要住哪一間？點空房間`); }
   render();
 }
 function tapRoom(r){
@@ -598,13 +709,14 @@ function tapRoom(r){
   clearHint();
   const o=occ[r];
   if(sel==null){
-    if(o<0) { setTip('先點一位房客的卡片'); return; }
-    if(locked[o]){ setTip(`${NAME(L.animals[o])}已經確定住這間了`); return; }
-    sel=o; setTip(`要幫${NAME(L.animals[o])}換到哪一間？`); render(); return;
+    if(o<0) { SFX.no(); setTip('先點一位房客的卡片'); return; }
+    if(locked[o]){ SFX.no(); setTip(`${NAME(L.animals[o])}已經確定住這間了`); return; }
+    SFX.pick(); sel=o; setTip(`要幫${NAME(L.animals[o])}換到哪一間？`); render(); return;
   }
-  if(o===sel){ sel=null; setTip('看看每位房客的要求，幫大家分好房間'); render(); return; }
-  if(o>=0&&locked[o]){ setTip(`${NAME(L.animals[o])}已經確定住這間了`,'bad'); return; }
+  if(o===sel){ SFX.tap(); sel=null; setTip('看看每位房客的要求，幫大家分好房間'); render(); return; }
+  if(o>=0&&locked[o]){ SFX.no(); setTip(`${NAME(L.animals[o])}已經確定住這間了`,'bad'); return; }
   const from=pos[sel];
+  badBefore=badCount(); SFX.place();
   if(from>=0) occ[from]=-1;
   if(o>=0){ if(from>=0){ occ[from]=o; pos[o]=from; } else pos[o]=-1; }
   occ[r]=sel; pos[sel]=r; lastPlaced=r;
@@ -613,13 +725,18 @@ function tapRoom(r){
 }
 function tapLobby(){
   if(solved||sel==null||pos[sel]<0) return;
+  badBefore=badCount(); SFX.out();
   occ[pos[sel]]=-1; pos[sel]=-1; sel=null; moves++;
   afterMove();
 }
+let badBefore=0;
+function badCount(){ return L.clues.filter(c=>clueState(c)==='bad').length; }
 function afterMove(){
   const all=pos.every(p=>p>=0);
   const bad=L.clues.some(c=>clueState(c)==='bad');
   if(all&&!bad){ render(); win(); return; }
+  if(badCount()>badBefore) setTimeout(SFX.oops,180);
+  badBefore=badCount();
   if(all) setTip('有房客不開心，再調整看看','bad');
   else if(bad) setTip('有房客不滿意，看看哪裡出現打叉的要求');
   else setTip('看看每位房客的要求，幫大家分好房間');
@@ -628,7 +745,7 @@ function afterMove(){
 function clearHint(){ clearTimeout(hintTimer); }
 function hint(){
   if(solved) return;
-  if(hintsLeft()<=0){ setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); return; }
+  if(hintsLeft()<=0){ SFX.no(); setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); return; }
   const t=L.cardOrder.find(x=>pos[x]!==L.sol[x]&&!locked[x]) ?? L.cardOrder.find(x=>!locked[x]);
   if(t==null) return;
   hintsUsed++; lvHints++; lsSet(KEY_HINT,hintsUsed);
@@ -636,12 +753,14 @@ function hint(){
   if(from>=0) occ[from]=-1;
   if(o>=0&&o!==t) pos[o]=-1;
   occ[r]=t; pos[t]=r; locked[t]=true; lastPlaced=r; sel=null;
+  SFX.hint(); badBefore=badCount();
   afterMove();
   if(!solved) setTip(`${NAME(L.animals[t])}確定住 ${roomNo(r,L)} 了！`,'good');
 }
 function win(){
   solved=true;
   setTip('大家都住得好開心！','good');
+  SFX.win();
   const progressed=cur===cleared&&cleared<TOTAL;
   if(progressed){ cleared++; lsSet(KEY_CLEAR,cleared); }
   const gotHint=progressed&&cleared%5===0;
@@ -650,7 +769,7 @@ function win(){
   setTimeout(()=>{
     const last=cur===TOTAL-1;
     const st=$('winStars'); st.innerHTML='';
-    for(let k=0;k<3;k++){ st.insertAdjacentHTML('beforeend',starSVG(k<s)); const sv=st.lastElementChild; if(k<s){ sv.classList.add('pop'); sv.style.animationDelay=(k*.18)+'s'; } }
+    for(let k=0;k<3;k++){ st.insertAdjacentHTML('beforeend',starSVG(k<s)); const sv=st.lastElementChild; if(k<s){ sv.classList.add('pop'); sv.style.animationDelay=(k*.18)+'s'; setTimeout(()=>SFX.star(k),k*180+120); } }
     $('winText').innerHTML=`移動 ${moves} 次`+(lvHints?`，用了 ${lvHints} 次提示`:'')+(s===3?'，完美分房！':'')+(last?'<br>全部關卡都完成了！':gotHint?`<br>得到 1 個提示！現在有 ${hintsLeft()} 個提示`:progressed?`<br>再過 ${5-cleared%5} 關可以得到 1 個提示`:'');
     $('winNext').style.display=last?'none':'';
     $('winCert').style.display=cleared>=TOTAL&&last?'':'none';
@@ -817,8 +936,8 @@ $('mapScroll').addEventListener('scroll',()=>{
 },{passive:true});
 $('mapSvg').addEventListener('click',e=>{
   const n=e.target.closest('.node'); if(!n) return;
-  if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
-  startLevel(+n.dataset.lv);
+  if(n.classList.contains('lock')){ SFX.no(); n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
+  SFX.tap(); startLevel(+n.dataset.lv);
 });
 /* ---------- 證書 ---------- */
 const CERT_C=['#f0c2b4','#d98a7f','#fbe6df','#b0614f'];
@@ -856,7 +975,7 @@ function showCert(){
     <text x="50" y="44" text-anchor="middle" font-size="16" font-weight="bold" fill="#d0564a" letter-spacing="2">玫瑰</text>
     <text x="50" y="66" text-anchor="middle" font-size="16" font-weight="bold" fill="#d0564a" letter-spacing="2">公寓</text>
     <path d="M22 50 h8 M70 50 h8" stroke="#d0564a" stroke-width="3" stroke-linecap="round"/>`;
-  show('sCert');
+  show('sCert'); SFX.cert();
 }
 function buildMap(){
   $('mapProg').textContent = cleared>=TOTAL ? '全部關卡都完成了' : `已過 ${cleared} 關`;
@@ -927,7 +1046,7 @@ $('certName').addEventListener('input',e=>lsSet('apartment-name',e.target.value)
 $('backMap').onclick=buildMap;
 $('resetBtn').onclick=()=>{
   for(let t=0;t<L.n;t++) if(!locked[t]&&pos[t]>=0){ occ[pos[t]]=-1; pos[t]=-1; }
-  sel=null; solved=false; moves=0; setTip('重新分配看看吧'); render();
+  sel=null; solved=false; moves=0; badBefore=badCount(); setTip('重新分配看看吧'); render();
 };
 $('hintBtn').onclick=hint;
 $('winMap').onclick=()=>{ $('winModal').classList.remove('on'); buildMap(); };
@@ -935,6 +1054,7 @@ $('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+
 
 $('heroArt').innerHTML=buildingArt(40,80,180,3,3,['cat','rabbit','pig','bear',null,'chick','panda','frog','dog']);
 updateCertBtns();
+refreshSndBtns();
 if(DEMO) document.body.insertAdjacentHTML('beforeend','<div class="demotag">DEMO</div>');
 fitScreen();
 </script>
