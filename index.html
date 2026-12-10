@@ -201,7 +201,7 @@
 <!-- 首頁 -->
 <section class="screen on" id="sTitle">
   <div class="sndwrap"></div>
-  <div class="ver">v2026.12.08 23:21</div>
+  <div class="ver">v2026.12.10 08:27</div>
   <svg class="hero" id="heroArt" viewBox="0 0 260 275"></svg>
   <h1>玫瑰金公寓</h1>
   <p class="sub" style="margin-bottom:26px">新房客要搬進來了，幫大家分配房間！</p>
@@ -508,8 +508,10 @@ function diffBadge(t){
 /* ---------- 聲音：背景音樂與音效 ---------- */
 let audioPref=lsGet('apartment-audio',{music:true,sound:true}); if(!audioPref||typeof audioPref!=='object') audioPref={music:true,sound:true};
 let AC=null, MG=null, SG=null;
+try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
 function audioInit(){
   try{
+    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
     if(!AC){
       AC=new (window.AudioContext||window.webkitAudioContext)();
       const master=AC.createGain(); master.gain.value=.9; master.connect(AC.destination);
